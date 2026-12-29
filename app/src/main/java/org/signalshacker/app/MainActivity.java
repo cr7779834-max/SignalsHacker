@@ -1,6 +1,11 @@
 package org.signalshacker.app;
 
 import android.app.Activity;
+import android.content.ContentValues;
+import android.content.ContentResolver;
+import android.net.Uri;
+import android.provider.MediaStore;
+import java.io.OutputStream;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Environment;
@@ -27,8 +32,6 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private WebView webView;
-    private String pendingSignalExport = null;
-    private static final int EXPORT_PERMISSION_REQUEST = 7001;
     private final ExecutorService networkExecutor = Executors.newSingleThreadExecutor();
 
     @Override
@@ -55,51 +58,74 @@ public class MainActivity extends Activity {
     private class SignalsBridge {
         @JavascriptInterface
         public void exportSignals(final String json) {
-            runOnUiThread(() -> {
-                if (Build.VERSION.SDK_INT >= 23 &&
-                        checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                                != PackageManager.PERMISSION_GRANTED) {
-                    pendingSignalExport = json;
-                    requestPermissions(
-                            new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},
-                            EXPORT_PERMISSION_REQUEST);
-                } else {
-                    writeSignalExport(json);
-                }
-            });
+            runOnUiThread(() -> writeSignalExport(json));
         }
     }
 
     private void writeSignalExport(String json) {
         try {
             JSONArray signals = new JSONArray(json);
-            File folder = new File(
-                    Environment.getExternalStoragePublicDirectory(
-                            Environment.DIRECTORY_DOWNLOADS),
-                    "SignalsHacker");
-            if (!folder.exists() && !folder.mkdirs())
-                throw new Exception("Could not create export folder");
-            File output = new File(folder, "signals.json");
-            try (FileOutputStream stream = new FileOutputStream(output)) {
-                stream.write(signals.toString().getBytes("UTF-8"));
-                stream.flush();
+
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentResolver resolver = getContentResolver();
+                String relativePath = Environment.DIRECTORY_DOWNLOADS + "/SignalsHacker/";
+
+                String selection = MediaStore.MediaColumns.DISPLAY_NAME + "=? AND "
+                        + MediaStore.MediaColumns.RELATIVE_PATH + "=?";
+                String[] selectionArgs = {"signals.json", relativePath};
+
+                try (android.database.Cursor cursor = resolver.query(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        new String[]{MediaStore.MediaColumns._ID},
+                        selection, selectionArgs, null)) {
+                    if (cursor != null && cursor.moveToFirst()) {
+                        long id = cursor.getLong(0);
+                        Uri oldFile = Uri.withAppendedPath(
+                                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                                String.valueOf(id));
+                        resolver.delete(oldFile, null, null);
+                    }
+                }
+
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, "signals.json");
+                values.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath);
+                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+                Uri fileUri = resolver.insert(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+
+                if (fileUri == null) throw new Exception("Could not create export file");
+
+                try (OutputStream stream = resolver.openOutputStream(fileUri)) {
+                    if (stream == null) throw new Exception("Could not open export file");
+                    stream.write(signals.toString().getBytes("UTF-8"));
+                    stream.flush();
+                }
+
+                ContentValues complete = new ContentValues();
+                complete.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                resolver.update(fileUri, complete, null, null);
+
+            } else {
+                File folder = new File(
+                        Environment.getExternalStoragePublicDirectory(
+                                Environment.DIRECTORY_DOWNLOADS),
+                        "SignalsHacker");
+                if (!folder.exists() && !folder.mkdirs())
+                    throw new Exception("Could not create export folder");
+
+                File output = new File(folder, "signals.json");
+                try (FileOutputStream stream = new FileOutputStream(output)) {
+                    stream.write(signals.toString().getBytes("UTF-8"));
+                    stream.flush();
+                }
             }
+
+            android.util.Log.i("SignalsHacker", "Signal export successful");
         } catch (Exception e) {
             android.util.Log.e("SignalsHacker", "Signal export failed", e);
-        }
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions,
-                                           int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == EXPORT_PERMISSION_REQUEST) {
-            if (grantResults.length > 0 &&
-                    grantResults[0] == PackageManager.PERMISSION_GRANTED &&
-                    pendingSignalExport != null) {
-                writeSignalExport(pendingSignalExport);
-            }
-            pendingSignalExport = null;
         }
     }
 

@@ -4,7 +4,7 @@
     <application
         android:allowBackup="true"
         android:requestLegacyExternalStorage="true"
-        android:label="Signals Hacker"
+        android:label="Signals Hacker Stage 4"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity

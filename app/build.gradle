@@ -1,0 +1,15 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'org.signalshacker.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'org.signalshacker.app'
+        minSdk 23
+        targetSdk 28
+        versionCode 4
+        versionName '1.3'
+    }
+}

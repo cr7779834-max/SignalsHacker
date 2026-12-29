@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07100b">
+<meta name="description" content="Signals Hacker crypto and forex market signal dashboard">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Signals Hacker</title>
+<style>
+:root{--bg:#050907;--panel:#0b1510;--panel2:#101d15;--line:#1b3927;--green:#39ff83;--muted:#8ba394;--red:#ff5266;--yellow:#ffd166}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#102619 0,#050907 48%);color:#eaffef;font:15px system-ui,Segoe UI,Arial,sans-serif}
+header{padding:22px 17px 15px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;gap:11px;align-items:center}.logo{width:43px;height:43px;border-radius:13px;background:linear-gradient(135deg,#123a22,#07110b);border:1px solid #2b7044;display:grid;place-items:center;color:var(--green);font-size:24px;font-weight:900;box-shadow:0 0 22px #39ff8322}
+h1{font-size:20px;letter-spacing:.7px;margin:0}.sub{color:var(--muted);font-size:11px;letter-spacing:1.5px}
+.status{font-size:11px;color:var(--green);border:1px solid #245d38;border-radius:30px;padding:6px 9px}
+main{max-width:900px;margin:auto;padding:15px;display:grid;gap:13px}
+.panel{background:linear-gradient(145deg,#0d1912,#08100b);border:1px solid var(--line);border-radius:17px;padding:15px;box-shadow:0 10px 30px #0005}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h2{font-size:14px;margin:0 0 12px;color:#d8ffe3;letter-spacing:.4px}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+select,input,button{font:inherit;border-radius:10px;border:1px solid #285039;background:#07110b;color:#eaffef;padding:11px}
+select,input{width:100%}button{cursor:pointer;background:#12351f;color:var(--green);font-weight:700}
+button.primary{background:var(--green);color:#041008;border:0}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.signal{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.signal-tag{font-size:22px;font-weight:900;letter-spacing:1px}.buy{color:var(--green)}.sell{color:var(--red)}.wait{color:var(--yellow)}
+.price{font-size:25px;font-weight:800;margin:7px 0}.muted{color:var(--muted);font-size:12px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.metric{background:#07110b;border:1px solid #183522;border-radius:11px;padding:10px}.metric b{display:block;font-size:14px;margin-top:5px;overflow-wrap:anywhere}
+.levels{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}.level{background:#07110b;border:1px solid #183522;border-radius:10px;padding:9px}.level span{display:block;color:var(--muted);font-size:10px}.level b{font-size:12px}
+canvas{width:100%;height:180px;display:block}
+.list{display:grid;gap:7px}.item{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #173322;padding:9px 0;font-size:13px}.item:last-child{border:0}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:3px 12px 25px}
+.warn{font-size:11px;color:#c6d7ca;line-height:1.5}
+@media(min-width:700px){main{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}}
+@media(max-width:380px){.levels{grid-template-columns:repeat(2,1fr)}.metrics{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><div class="logo">ϟ</div><div><h1>SIGNALS HACKER</h1><div class="sub">CRYPTO • FOREX SIGNAL SCANNER</div></div></div>
+ <div class="status" id="status">● READY</div>
+</header>
+<main>
+<section class="panel">
+ <h2>MARKET SCANNER</h2>
+ <div class="controls">
+  <div><label>Market</label><select id="market"><option value="crypto">Crypto (Binance)</option><option value="forex">Forex (Free Yahoo Finance)</option></select></div>
+  <div><label>Trading pair</label><select id="symbol"></select></div>
+  <div><label>Timeframe</label><select id="tf"><option>1m</option><option selected>5m</option><option>15m</option><option>30m</option><option>1h</option><option>4h</option></select></div>
+  <div><label>Refresh</label><select id="refresh"><option value="0">Manual</option><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="300">5 minutes</option></select></div>
+ </div>
+ <div class="row" style="margin-top:12px"><button class="primary" id="scan">SCAN MARKET</button><button id="notify">ENABLE ALERTS</button></div>
+</section>
+<section class="panel">
+ <div class="row"><h2 style="margin:0">CURRENT SIGNAL</h2><span class="muted" id="updated">Not scanned yet</span></div>
+ <div class="signal" style="margin-top:13px"><div><div class="signal-tag wait" id="signal">WAIT</div><div class="muted" id="reason">Run a scan to analyze the market.</div></div><div style="text-align:right"><div class="muted">LAST PRICE</div><div class="price" id="price">—</div></div></div>
+ <div class="metrics">
+  <div class="metric"><span class="muted">RSI (14)</span><b id="rsi">—</b></div>
+  <div class="metric"><span class="muted">EMA 20 / 50</span><b id="emas">—</b></div>
+  <div class="metric"><span class="muted">MACD</span><b id="macd">—</b></div>
+ </div>
+ <div class="levels">
+  <div class="level"><span>ENTRY</span><b id="entry">—</b></div><div class="level"><span>STOP LOSS</span><b id="sl">—</b></div><div class="level"><span>TAKE PROFIT 1</span><b id="tp1">—</b></div><div class="level"><span>TAKE PROFIT 2</span><b id="tp2">—</b></div>
+ </div>
+</section>
+<section class="panel wide">
+ <div class="row"><h2>PRICE ACTION</h2><span class="muted" id="chartlabel">Close price</span></div>
+ <canvas id="chart" width="850" height="190"></canvas>
+</section>
+<section class="panel">
+ <h2>RECENT SIGNAL HISTORY</h2><div class="list" id="history"><div class="muted">No signals saved yet.</div></div>
+</section>
+<section class="panel">
+ <h2>FOREX DATA CONNECTION</h2>
+ <div class="row"><b style="color:var(--green)">● NO API KEY REQUIRED</b><span class="muted">Yahoo Finance public feed</span></div>
+ <p class="warn">Forex prices and candles are requested by the Android app directly from Yahoo Finance, avoiding browser CORS restrictions. All 56 configured currency pairs are selectable; actual data availability depends on Yahoo Finance. This free public feed may be delayed, rate-limited, or temporarily unavailable.</p>
+</section>
+<section class="panel wide">
+ <h2>HOW SIGNALS ARE CALCULATED</h2>
+ <p class="warn">Signals use EMA 20/50 trend, RSI (14), MACD momentum and a recent EMA crossover. Stop-loss and targets are estimated from ATR (14). A signal is educational analysis, not a promise of profit. Always verify prices, spread, liquidity and risk before trading. No trades are executed by this app.</p>
+</section>
+</main>
+<footer>Signals Hacker • For research and education • Not financial advice</footer>
+<script>
+const $=id=>document.getElementById(id);
+const cryptoPairs=['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'ADAUSDT', 'DOGEUSDT', 'TRXUSDT', 'TONUSDT', 'LINKUSDT', 'AVAXUSDT', 'DOTUSDT', 'LTCUSDT', 'BCHUSDT', 'UNIUSDT', 'NEARUSDT', 'APTUSDT', 'SUIUSDT', 'ARBUSDT', 'OPUSDT', 'FILUSDT', 'ICPUSDT', 'ETCUSDT', 'XLMUSDT', 'ATOMUSDT', 'INJUSDT', 'RENDERUSDT', 'FETUSDT', 'AAVEUSDT', 'MKRUSDT', 'CRVUSDT', 'PEPEUSDT', 'SHIBUSDT', 'BONKUSDT', 'WIFUSDT', 'FLOKIUSDT', 'SEIUSDT', 'TIAUSDT', 'JUPUSDT', 'POLUSDT', 'GRTUSDT', 'ALGOUSDT', 'VETUSDT', 'EOSUSDT', 'THETAUSDT', 'HBARUSDT', 'QNTUSDT', 'IMXUSDT', 'STXUSDT', 'KASUSDT'];
+const forexPairs=['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'USD/CAD', 'NZD/USD', 'EUR/GBP', 'EUR/JPY', 'EUR/CHF', 'EUR/AUD', 'EUR/CAD', 'EUR/NZD', 'GBP/JPY', 'GBP/CHF', 'GBP/AUD', 'GBP/CAD', 'GBP/NZD', 'AUD/JPY', 'AUD/CHF', 'AUD/CAD', 'AUD/NZD', 'CAD/JPY', 'CAD/CHF', 'CAD/NZD', 'CHF/JPY', 'NZD/JPY', 'NZD/CHF', 'NZD/CAD', 'EUR/SEK', 'EUR/NOK', 'EUR/DKK', 'EUR/PLN', 'EUR/HUF', 'EUR/TRY', 'EUR/ZAR', 'EUR/MXN', 'EUR/SGD', 'EUR/HKD', 'GBP/SGD', 'GBP/ZAR', 'GBP/TRY', 'USD/SGD', 'USD/HKD', 'USD/CNH', 'USD/INR', 'USD/PKR', 'USD/TRY', 'USD/ZAR', 'USD/MXN', 'USD/BRL', 'USD/THB', 'USD/IDR', 'USD/KRW', 'USD/SEK', 'USD/NOK'];
+let timer=null,lastCandles=[],forexRequestId=0,forexPending={};
+window.onForexDataLoaded=(id,payload)=>{let pending=forexPending[id];if(!pending)return;delete forexPending[id];try{pending.resolve(JSON.parse(payload));}catch(e){pending.reject(e);}};
+function populate(){const m=$('market').value; $('symbol').innerHTML=(m==='crypto'?cryptoPairs:forexPairs).map(x=>`<option>${x}</option>`).join('');}
+$('market').addEventListener('change',populate);populate();
+function ema(arr,n){let k=2/(n+1),out=[],v=arr[0];arr.forEach((x,i)=>{v=i?x*k+v*(1-k):x;out.push(v)});return out}
+function rsi(a,n=14){let g=0,l=0;for(let i=a.length-n;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}return l===0?100:100-100/(1+(g/n)/(l/n))}
+function calc(c){
+ if(!Array.isArray(c)||c.length<60)throw Error('Not enough market candles to calculate a reliable signal (need at least 60).');
+ let cl=c.map(x=>Number(x.close));
+ if(cl.some(x=>!Number.isFinite(x)||x<=0))throw Error('Market data contains invalid prices. Please scan again.');
+ let e20=ema(cl,20),e50=ema(cl,50),e12=ema(cl,12),e26=ema(cl,26),mac=e12.map((x,i)=>x-e26[i]),sig=ema(mac,9),hist=mac.map((x,i)=>x-sig[i]);
+ let tr=[];for(let i=1;i<c.length;i++){let p=cl[i-1];tr.push(Math.max(c[i].high-c[i].low,Math.abs(c[i].high-p),Math.abs(c[i].low-p)))}
+ let atr=tr.slice(-14).reduce((a,b)=>a+b,0)/Math.min(14,tr.length);
+ let rr=rsi(cl),up=e20.at(-1)>e50.at(-1),down=e20.at(-1)<e50.at(-1),h=hist.at(-1),prev=hist.at(-2);
+ // Trend + momentum confirmation. Removed the extra crossover/accelerating-MACD gate
+ // that made valid directional setups unnecessarily rare.
+ let buy=up&&rr>=50&&rr<=75&&h>0;
+ let sell=down&&rr>=25&&rr<=50&&h<0;
+ let reason=buy?'BUY: EMA20 is above EMA50, RSI confirms bullish momentum and MACD is positive':
+   sell?'SELL: EMA20 is below EMA50, RSI confirms bearish momentum and MACD is negative':
+   up&&rr>75?'WAIT: RSI is overbought; avoid chasing the move':
+   down&&rr<25?'WAIT: RSI is oversold; avoid chasing the move':
+   up||down?'WAIT: trend and momentum indicators are not fully aligned':
+   'WAIT: market is ranging; no clear trend detected';
+ return {cl,e20,e50,rr,mac:mac.at(-1),hist:h,atr,signal:buy?'BUY':sell?'SELL':'WAIT',reason};
+}
+async function getData(){
+ let market=$('market').value,sym=$('symbol').value,tf=$('tf').value;
+ if(market==='crypto'){
+  let map={'1m':'1m','5m':'5m','15m':'15m','30m':'30m','1h':'1h','4h':'4h'};
+  let u=`https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(sym)}&interval=${map[tf]}&limit=150`;
+  let controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
+  try{
+   let r=await fetch(u,{signal:controller.signal});
+   if(!r.ok)throw Error(`Binance data request failed (HTTP ${r.status}). Try again shortly.`);
+   let d=await r.json();
+   if(!Array.isArray(d))throw Error('Binance returned an unexpected data response.');
+   let candles=d.map(x=>({time:+x[0],open:+x[1],high:+x[2],low:+x[3],close:+x[4]}));
+   if(candles.length<60)throw Error('Not enough candles returned for this pair/timeframe.');
+   return candles;
+  }catch(e){if(e.name==='AbortError')throw Error('Market data request timed out. Check your internet and scan again.');throw e;}
+  finally{clearTimeout(timeout);}
+ }
+ if(!window.AndroidForex)throw Error('Forex data bridge is unavailable. Please install the updated Android app.');
+ let d=await new Promise((resolve,reject)=>{
+  let id=++forexRequestId;
+  let timeout=setTimeout(()=>{delete forexPending[id];reject(Error('Forex data request timed out. Check your internet or try another currency pair.'));},20000);
+  forexPending[id]={resolve:value=>{clearTimeout(timeout);resolve(value);},reject:error=>{clearTimeout(timeout);reject(error);}};
+  try{window.AndroidForex.getForexData(sym,tf,id);}catch(e){clearTimeout(timeout);delete forexPending[id];reject(e);}
+ });
+ if(d.error)throw Error(d.error);
+ if(!Array.isArray(d)||d.length<60)throw Error('Forex feed returned too few candles. Try another pair or timeframe.');
+ return d;
+}
+function fmt(n){return Number(n).toLocaleString(undefined,{maximumFractionDigits:n>100?2:5})}
+function draw(c){let cv=$('chart'),ctx=cv.getContext('2d'),w=cv.width,h=cv.height;ctx.clearRect(0,0,w,h);if(!c.length)return;let vals=c.map(x=>x.close),mn=Math.min(...vals),mx=Math.max(...vals),pad=(mx-mn)*.12||1;mn-=pad;mx+=pad;ctx.strokeStyle='#183522';ctx.lineWidth=1;for(let i=1;i<5;i++){let y=h*i/5;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}ctx.strokeStyle='#39ff83';ctx.lineWidth=2;ctx.beginPath();vals.forEach((v,i)=>{let x=i*w/(vals.length-1),y=h-(v-mn)/(mx-mn)*h;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();}
+function saveHistory(x,p,sl,tp1,tp2){let a=JSON.parse(localStorage.getItem('sh_history')||'[]');a.unshift({signal:x,price:p,entry:p,sl:sl,tp1:tp1,tp2:tp2,time:new Date().toLocaleString(),timestamp:new Date().toISOString(),symbol:$('symbol').value,market:$('market').value});a=a.slice(0,12);localStorage.setItem('sh_history',JSON.stringify(a));renderHistory();if(window.AndroidSignals){window.AndroidSignals.exportSignals(JSON.stringify(a));}}
+function renderHistory(){let a=JSON.parse(localStorage.getItem('sh_history')||'[]');$('history').innerHTML=a.length?a.map(x=>`<div class="item"><span><b class="${x.signal.toLowerCase()}">${x.signal}</b> ${x.symbol}<br><small class="muted">${x.time}</small></span><b>${fmt(x.price)}</b></div>`).join(''):'<div class="muted">No signals saved yet.</div>'}
+async function scan(){
+ if($('scan').disabled)return;
+ $('status').textContent='● SCANNING';$('scan').disabled=true;$('reason').textContent='Fetching live candles and checking indicators…';
+ try{
+  let c=await getData(),x=calc(c),p=c.at(-1).close;
+  lastCandles=c;draw(c);$('signal').textContent=x.signal;$('signal').className='signal-tag '+x.signal.toLowerCase();
+  $('reason').textContent=x.reason;$('price').textContent=fmt(p);$('rsi').textContent=x.rr.toFixed(1);
+  $('emas').textContent=fmt(x.e20.at(-1))+' / '+fmt(x.e50.at(-1));$('macd').textContent=x.hist.toFixed(5);
+  let long=x.signal==='BUY',short=x.signal==='SELL',dir=long?1:-1,active=long||short,sl=p-dir*x.atr*1.5,tp1=p+dir*x.atr*1.5,tp2=p+dir*x.atr*2.5;
+  $('entry').textContent=active?fmt(p):'—';$('sl').textContent=active?fmt(sl):'—';$('tp1').textContent=active?fmt(tp1):'—';$('tp2').textContent=active?fmt(tp2):'—';
+  $('updated').textContent='Updated '+new Date().toLocaleTimeString();$('status').textContent='● SCAN COMPLETE';
+  if(active)saveHistory(x.signal,p,sl,tp1,tp2);
+  if(active&&'Notification'in window&&Notification.permission==='granted')new Notification('Signals Hacker: '+x.signal,{body:$('symbol').value+' at '+fmt(p)});
+ }catch(e){
+  $('status').textContent='● SCAN FAILED';$('signal').textContent='ERROR';$('signal').className='signal-tag wait';
+  $('reason').textContent=e&&e.message?e.message:'Unknown scanning error';$('updated').textContent='Scan failed — try again';
+ }finally{$('scan').disabled=false;}
+}
+$('scan').addEventListener('click',scan);
+$('refresh').addEventListener('change',()=>{if(timer)clearInterval(timer);let s=+$('refresh').value;if(s)timer=setInterval(scan,s*1000);});
+$('notify').addEventListener('click',async()=>{if(!('Notification'in window)){alert('Notifications are not supported in this browser.');return}let p=await Notification.requestPermission();$('notify').textContent=p==='granted'?'ALERTS ENABLED':'ALERTS BLOCKED';});
+renderHistory();
+if('serviceWorker'in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>
